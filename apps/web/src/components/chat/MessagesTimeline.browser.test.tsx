@@ -916,6 +916,50 @@ describe("MessagesTimeline usage limit notice", () => {
   });
 });
 
+describe("MessagesTimeline provider status", () => {
+  it("shows that it is waiting before the provider sends any activity", async () => {
+    await using screen = await renderTimeline([message("Check the connection")], {
+      isWorking: true,
+    });
+
+    await vi.waitFor(() => expect(screen.text()).toContain("Waiting for a response"));
+  });
+
+  it("shows a gateway timeout and retry count even in zen mode", async () => {
+    const runId = RunId.make("gateway-timeout-run");
+    const at = DateTime.makeUnsafe(CREATED_AT);
+    const entries = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [
+        v2Item("error", {
+          runId,
+          status: "running",
+          startedAt: at,
+          updatedAt: at,
+          failure: {
+            class: "provider_error",
+            message: "Claude API server error.",
+            code: "api_error_504",
+            retryable: true,
+          },
+          retry: { attempt: 1, maxAttempts: 10, retryDelayMs: 601 },
+        }),
+      ],
+      optimisticMessages: [],
+    });
+    await using screen = await renderTimeline(entries, {
+      isWorking: true,
+      latestRun: { runId, status: "running", startedAt: CREATED_AT, completedAt: null },
+      toolCallVisibility: "zen",
+    });
+
+    await vi.waitFor(() =>
+      expect(screen.text()).toContain("Gateway timeout (HTTP 504) · Retrying (1/10)"),
+    );
+    expect(screen.text()).not.toContain("Thinking");
+    expect(screen.text()).not.toContain("Waiting for a response");
+  });
+});
+
 describe("MessagesTimeline model capacity notice", () => {
   it("renders a chat event with manual and automatic retry actions", async () => {
     const capacity = capacityEntries();

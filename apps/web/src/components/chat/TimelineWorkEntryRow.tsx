@@ -255,6 +255,37 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   }
   if (
     failureItem?.type === "error" &&
+    failureItem.status === "running" &&
+    failureItem.retry !== undefined &&
+    !isProviderCapacityError(failureItem)
+  ) {
+    const { attempt, maxAttempts } = failureItem.retry;
+    const progress = maxAttempts === null ? `${attempt}` : `${attempt}/${maxAttempts}`;
+    const code = /^api_error_(\d{3})$/.exec(failureItem.failure.code ?? "")?.[1];
+    const reason =
+      code === "504"
+        ? ui("Gateway timeout (HTTP 504)", "Шлюз не ответил вовремя (HTTP 504)")
+        : code !== undefined
+          ? ui(`Provider error (HTTP ${code})`, `Ошибка провайдера (HTTP ${code})`)
+          : failureItem.failure.class === "transport_error"
+            ? ui("Provider connection error", "Ошибка соединения с провайдером")
+            : ui("Provider error", "Ошибка провайдера");
+    return (
+      <WorkLogRow
+        data-v2-item-type="error"
+        data-v2-item-visibility={workEntry.projectedItem?.visibility}
+        wrapLabel
+        icon={<CircleAlertIcon className="size-4 text-warning" aria-hidden />}
+        label={
+          <span role="status">
+            {reason} · {ui(`Retrying (${progress})`, `Повторная попытка (${progress})`)}
+          </span>
+        }
+      />
+    );
+  }
+  if (
+    failureItem?.type === "error" &&
     (failureItem.status === "failed" || isProviderCapacityError(failureItem))
   ) {
     const capacity = isProviderCapacityError(failureItem);
