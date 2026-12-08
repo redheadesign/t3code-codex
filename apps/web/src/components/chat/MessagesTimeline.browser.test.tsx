@@ -33,6 +33,7 @@ import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import "~/index.css";
 
+import { __setClientSettingsForTests, getClientSettings } from "~/hooks/useSettings";
 import { environmentThreadDetails } from "../../state/threads";
 import { act, fakeTimers, render, stubGlobal } from "../../../test/render";
 import { ChangedFilesCard } from "./ChangedFilesTree";
@@ -926,6 +927,10 @@ describe("MessagesTimeline provider status", () => {
   });
 
   it("shows a gateway timeout and retry count even in zen mode", async () => {
+    const previousSettings = getClientSettings();
+    __setClientSettingsForTests({ ...previousSettings, toolCallVisibility: "zen" });
+    onTestFinished(() => __setClientSettingsForTests(previousSettings));
+
     const runId = RunId.make("gateway-timeout-run");
     const at = DateTime.makeUnsafe(CREATED_AT);
     const entries = deriveTimelineEntriesFromVisibleTurnItems({
@@ -949,7 +954,6 @@ describe("MessagesTimeline provider status", () => {
     await using screen = await renderTimeline(entries, {
       isWorking: true,
       latestRun: { runId, status: "running", startedAt: CREATED_AT, completedAt: null },
-      toolCallVisibility: "zen",
     });
 
     await vi.waitFor(() =>
